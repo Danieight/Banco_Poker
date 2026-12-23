@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sotoparra House — Poker Cash Game</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Playfair Display (vintage club) + Inter (leggibilità UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,700;0,800;1,600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            pergamena: '#f5edd9',
+            pergamenaDark: '#ebe0c5',
+            bosco: '#1f4232',
+            boscoLight: '#2a5742',
+            borgogna: '#8b2626',
+            borgognaLight: '#a63333',
+            oro: '#b88b4a',
+            oroLight: '#d4ae73',
+          },
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #f5edd9;
+      background-image:
+        radial-gradient(rgba(184, 139, 74, 0.14) 1px, transparent 0),
+        radial-gradient(rgba(31, 66, 50, 0.05) 1px, transparent 0);
+      background-size: 24px 24px;
+      background-position: 0 0, 12px 12px;
+      color: #1f4232;
+    }
+
+    .vintage-card {
+      background-color: #fbf6e9;
+      border: 2px solid #b88b4a;
+      box-shadow: 0 4px 14px rgba(31, 66, 50, 0.08), inset 0 0 0 2px rgba(245, 237, 217, 0.9);
+    }
+
+    .vintage-border-header {
+      border-bottom: 3px double #b88b4a;
+    }
+
+    .tab-active {
+      background-color: #1f4232;
+      color: #f5edd9;
+      border-color: #1f4232;
+    }
+
+    .tab-inactive {
+      background-color: #fbf6e9;
+      color: #1f4232;
+      border-color: #b88b4a;
+    }
+  </style>
+</head>
+<body class="font-sans min-h-screen antialiased pb-20">
+
+  <!-- Toast notifications (sostituisce alert()) -->
+  <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Header stile Locandina Vintage -->
+  <header class="bg-bosco text-pergamena vintage-border-header sticky top-0 z-30 shadow-md">
+    <div class="max-w-3xl mx-auto px-4 pt-3 pb-2.5 text-center">
+      <div class="flex items-center justify-center gap-2 text-oroLight text-[11px] uppercase tracking-[0.18em] font-semibold">
+        <span>♠</span>
+        <span>Xmas Game Night • Poker Cash Game</span>
+        <span>♥</span>
+      </div>
+      <h1 class="font-serif text-2xl sm:text-3xl font-extrabold tracking-wide text-pergamena mt-0.5">
+        SOTOPARRA HOUSE
+      </h1>
+      <!-- Rule Pills compatte -->
+      <div class="flex flex-wrap items-center justify-center gap-1.5 mt-2">
+        <span class="bg-boscoLight/90 border border-oro/50 text-pergamena text-[10px] sm:text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+          Bui 0,05€ / 0,10€
+        </span>
+        <span class="bg-boscoLight/90 border border-oro/50 text-pergamena text-[10px] sm:text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+          Buy-In Min 5€ – Max 10€
+        </span>
+        <span class="bg-borgogna/90 border border-oro/50 text-pergamena text-[10px] sm:text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+          No Hit &amp; Run (1 giro)
+        </span>
+      </div>
+    </div>
+
+    <!-- Navigazione a Schede (Tabs) -->
+    <nav class="bg-pergamenaDark/95 border-t border-oro/50 px-2 py-2">
+      <div class="max-w-3xl mx-auto grid grid-cols-3 gap-2">
+        <button id="tab-btn-tavolo" onclick="switchTab('tavolo')" class="tab-active py-2 px-2 rounded-lg border text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm">
+          <span>♠️</span>
+          <span>Tavolo</span>
+        </button>
+        <button id="tab-btn-cronologia" onclick="switchTab('cronologia')" class="tab-inactive py-2 px-2 rounded-lg border text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm">
+          <span>🕒</span>
+          <span>Cronologia</span>
+        </button>
+        <button id="tab-btn-regole" onclick="switchTab('regole')" class="tab-inactive py-2 px-2 rounded-lg border text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm">
+          <span>📜</span>
+          <span>Regole Tavolo</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 py-4 space-y-4">
+
+    <!-- Barra Stato Banco (Pubblico vs Banco Sbloccato) -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-[#fbf6e9] border border-oro rounded-xl px-3.5 py-2.5 shadow-sm">
+      <div id="bank-status-label" class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-bosco">
+        <span class="w-2.5 h-2.5 rounded-full bg-oro"></span>
+        <span>Vista Pubblica (Sola lettura)</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="bank-toggle-btn" onclick="openPinModal()" class="bg-oro hover:bg-oroLight text-bosco font-bold text-xs px-3.5 py-1.5 rounded-lg shadow transition-colors flex items-center gap-1.5">
+          <span>🔒</span>
+          <span>Area Banco (PIN)</span>
+        </button>
+        <button id="bank-lock-btn" onclick="lockBank()" class="hidden bg-borgogna hover:bg-borgognaLight text-pergamena font-bold text-xs px-3 py-1.5 rounded-lg shadow transition-colors">
+          Blocca
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary KPI Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div class="vintage-card rounded-xl p-3 text-center">
+        <div class="text-[10px] sm:text-[11px] uppercase tracking-wider font-bold text-bosco/70">Totale in Cassa</div>
+        <div id="kpi-total-in" class="font-serif text-xl sm:text-2xl font-extrabold text-bosco mt-0.5">0,00€</div>
+      </div>
+      <div class="vintage-card rounded-xl p-3 text-center">
+        <div class="text-[10px] sm:text-[11px] uppercase tracking-wider font-bold text-bosco/70">Cash-Out Totali</div>
+        <div id="kpi-total-out" class="font-serif text-xl sm:text-2xl font-extrabold text-borgogna mt-0.5">0,00€</div>
+      </div>
+      <div class="vintage-card rounded-xl p-3 text-center bg-bosco/5 border-bosco">
+        <div class="text-[10px] sm:text-[11px] uppercase tracking-wider font-bold text-bosco/80">Fiches al Tavolo</div>
+        <div id="kpi-table-balance" class="font-serif text-xl sm:text-2xl font-extrabold text-emerald-800 mt-0.5">0,00€</div>
+      </div>
+      <div class="vintage-card rounded-xl p-3 text-center">
+        <div class="text-[10px] sm:text-[11px] uppercase tracking-wider font-bold text-bosco/70">Giocatori Attivi</div>
+        <div id="kpi-active-players" class="font-serif text-xl sm:text-2xl font-extrabold text-bosco mt-0.5">0</div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         TAB 1: TAVOLO (GIOCATORI & BANCO)
+    =========================================== -->
+    <section id="section-tavolo" class="space-y-4">
+
+      <!-- Form Aggiungi Giocatore (Visibile solo in Modalità Banco) -->
+      <div id="bank-add-panel" class="hidden vintage-card rounded-xl p-4 border-borgogna bg-[#fffaf0] space-y-3">
+        <div class="flex items-center justify-between border-b border-oro/40 pb-2">
+          <h2 class="font-serif text-lg font-bold text-bosco">Aggiungi Giocatore</h2>
+          <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-800 text-pergamena">Solo Banco</span>
+        </div>
+
+        <form onsubmit="addPlayer(event)" class="space-y-3">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              id="new-player-name"
+              placeholder="Nome giocatore (es. Marco)"
+              required
+              maxlength="24"
+              class="flex-1 rounded-lg border-2 border-oro/60 bg-white px-3 py-2 text-sm text-bosco focus:outline-none focus:border-bosco"
+            />
+            <div class="relative w-full sm:w-32">
+              <input
+                type="number"
+                id="new-player-buyin"
+                value="10"
+                min="5"
+                max="10"
+                step="0.5"
+                required
+                class="w-full rounded-lg border-2 border-oro/60 bg-white px-3 py-2 pr-7 text-sm font-bold text-bosco focus:outline-none focus:border-bosco"
+              />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-bosco/60">€</span>
+            </div>
+            <button
+              type="submit"
+              class="bg-bosco hover:bg-boscoLight text-pergamena font-bold text-sm px-4 py-2 rounded-lg shadow transition-colors whitespace-nowrap"
+            >
+              + Siedi al Tavolo
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-bosco/70 font-medium mr-1">Buy-in rapido (5€–10€):</span>
+            <button type="button" onclick="setBuyinInput(5)" class="text-xs bg-pergamena border border-oro px-3 py-1 rounded-md font-bold text-bosco hover:bg-oro/25">5€</button>
+            <button type="button" onclick="setBuyinInput(7)" class="text-xs bg-pergamena border border-oro px-3 py-1 rounded-md font-bold text-bosco hover:bg-oro/25">7€</button>
+            <button type="button" onclick="setBuyinInput(10)" class="text-xs bg-pergamena border border-oro px-3 py-1 rounded-md font-bold text-bosco hover:bg-oro/25">10€</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Lista Card Giocatori -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="font-serif text-xl font-bold text-bosco">Giocatori</h2>
+          <span id="players-summary-count" class="text-xs font-semibold text-bosco/70">0 totali</span>
+        </div>
+        <div id="players-list" class="grid sm:grid-cols-2 gap-3">
+          <!-- Card giocatori generate da JS -->
+        </div>
+      </div>
+
+      <!-- Azione Reset Serata (Visibile solo in Modalità Banco) -->
+      <div id="bank-reset-panel" class="hidden pt-2 flex justify-end">
+        <button
+          type="button"
+          onclick="openResetModalStep1()"
+          class="text-xs border-2 border-borgogna text-borgogna hover:bg-borgogna hover:text-pergamena font-bold px-4 py-2 rounded-lg transition-colors"
+        >
+          🗑 Reset Serata
+        </button>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         TAB 2: CRONOLOGIA (ACTIVITY LOG)
+    =========================================== -->
+    <section id="section-cronologia" class="hidden space-y-4">
+      <div class="vintage-card rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-oro/40 pb-2">
+          <h2 class="font-serif text-xl font-bold text-bosco">Cronologia Operazioni</h2>
+          <span id="log-count" class="text-xs font-semibold text-bosco/70">0 movimenti</span>
+        </div>
+        <ul id="activity-log-list" class="space-y-2 text-xs sm:text-sm max-h-[60vh] overflow-y-auto pr-1">
+          <!-- Log generato da JS -->
+        </ul>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         TAB 3: REGOLE TAVOLO
+    =========================================== -->
+    <section id="section-regole" class="hidden space-y-4">
+      <div class="vintage-card rounded-xl p-5 space-y-4">
+        <div class="text-center border-b-2 border-double border-oro pb-3">
+          <div class="text-[11px] uppercase tracking-[0.2em] text-borgogna font-bold">Sotoparra House</div>
+          <h2 class="font-serif text-2xl font-extrabold text-bosco mt-0.5">Regole del Tavolo</h2>
+        </div>
+
+        <ul class="space-y-3 text-sm text-bosco/90">
+          <li class="flex gap-2.5 items-start">
+            <span class="text-borgogna font-bold mt-0.5">♠</span>
+            <div><strong>Texas Hold'em Cash Game</strong>, bui <strong>0,05€ / 0,10€</strong>.</div>
+          </li>
+          <li class="flex gap-2.5 items-start">
+            <span class="text-borgogna font-bold mt-0.5">♥</span>
+            <div><strong>Buy-In</strong> minimo <strong>5€</strong>, massimo <strong>10€</strong>.</div>
+          </li>
+          <li class="flex gap-2.5 items-start">
+            <span class="text-borgogna font-bold mt-0.5">♣</span>
+            <div><strong>Straddle consentito</strong> (prima di guardare le carte).</div>
+          </li>
+          <li class="flex gap-2.5 items-start">
+            <span class="text-borgogna font-bold mt-0.5">♦</span>
+            <div><strong>Double board bomb pot</strong> o altre varianti solo se <strong>tutti</strong> i giocatori al tavolo sono d'accordo.</div>
+          </li>
+          <li class="flex gap-2.5 items-start">
+            <span class="text-borgogna font-bold mt-0.5">♠</span>
+            <div><strong>No Hit &amp; Run:</strong> quando annunci di alzarti, completi <strong>un giro completo</strong> prima di uscire.</div>
+          </li>
+          <li class="flex gap-2.5 items-start">
+            <span class="text-borgogna font-bold mt-0.5">♥</span>
+            <div><strong>Pause e rientri:</strong> puoi alzarti quando vuoi; il banco segna il tuo stack e quando torni riparti esattamente da quello.</div>
+          </li>
+          <li class="flex gap-2.5 items-start">
+            <span class="text-borgogna font-bold mt-0.5">♣</span>
+            <div><strong>Il banco ha sempre ragione:</strong> buy-in, rebuy e cash-out si gestiscono solo tramite i banchieri sull'app.</div>
+          </li>
+        </ul>
+
+        <div class="text-center pt-3 border-t border-oro/40 font-serif font-bold text-borgogna text-base">
+          Buon divertimento a tutti!
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==========================================
+       MODAL: PIN AREA BANCO (1739)
+  =========================================== -->
+  <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-bosco/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="vintage-card rounded-2xl w-full max-w-xs p-5 space-y-4">
+      <div class="text-center">
+        <div class="text-2xl">🔐</div>
+        <h3 class="font-serif text-xl font-bold text-bosco mt-1">Area Banco</h3>
+        <p class="text-xs text-bosco/70 mt-1">Inserisci il PIN organizzatore per gestire buy-in, pause, rientri e cash-out.</p>
+      </div>
+      <form onsubmit="verifyPin(event)" class="space-y-3">
+        <input
+          type="password"
+          id="pin-input"
+          inputmode="numeric"
+          maxlength="8"
+          placeholder="PIN"
+          required
+          class="w-full text-center tracking-[0.4em] text-xl font-bold rounded-lg border-2 border-oro bg-white px-3 py-2.5 text-bosco focus:outline-none focus:border-bosco"
+        />
+        <p id="pin-error" class="hidden text-xs text-center font-bold text-borgogna">PIN errato. Riprova.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="closePinModal()" class="py-2 rounded-lg border border-oro text-bosco font-semibold text-sm">
+            Annulla
+          </button>
+          <button type="submit" class="py-2 rounded-lg bg-bosco text-pergamena font-bold text-sm hover:bg-boscoLight">
+            Sblocca
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL: AZIONE BANCO (REBUY / PAUSA / CASH-OUT / RIENTRO DA USCITA)
+  =========================================== -->
+  <div id="action-modal" class="hidden fixed inset-0 z-50 bg-bosco/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="vintage-card rounded-2xl w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-start justify-between">
+        <div>
+          <span id="action-modal-badge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-bosco text-pergamena">Azione</span>
+          <h3 id="action-modal-title" class="font-serif text-xl font-bold text-bosco mt-1">Giocatore</h3>
+        </div>
+        <button type="button" onclick="closeActionModal()" class="text-bosco/60 hover:text-bosco text-2xl leading-none font-bold">&times;</button>
+      </div>
+
+      <form onsubmit="submitActionModal(event)" class="space-y-3">
+        <div>
+          <label id="action-modal-label" class="block text-xs font-bold text-bosco/80 mb-1">Importo (€)</label>
+          <div class="relative">
+            <input
+              type="number"
+              id="action-modal-amount"
+              step="0.05"
+              min="0"
+              required
+              class="w-full rounded-lg border-2 border-oro bg-white px-3 py-2.5 pr-8 text-base font-bold text-bosco focus:outline-none focus:border-bosco"
+            />
+            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-bold text-bosco/60">€</span>
+          </div>
+          <p id="action-modal-hint" class="text-[11px] text-bosco/65 mt-1"></p>
+        </div>
+
+        <div id="action-modal-quick-btns" class="flex flex-wrap gap-1.5"></div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="closeActionModal()" class="py-2 rounded-lg border border-oro text-bosco font-semibold text-sm">
+            Annulla
+          </button>
+          <button id="action-modal-submit" type="submit" class="py-2 rounded-lg bg-bosco text-pergamena font-bold text-sm hover:bg-boscoLight">
+            Conferma
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODAL: RESET SERATA (DOPPIA CONFERMA)
+  =========================================== -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-bosco/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="vintage-card rounded-2xl w-full max-w-xs p-5 text-center space-y-4">
+      <div class="text-3xl">⚠️</div>
+      <div>
+        <h3 id="reset-modal-title" class="font-serif text-lg font-bold text-bosco">Reset Serata</h3>
+        <p id="reset-modal-text" class="text-xs text-bosco/80 mt-1">
+          Vuoi davvero cancellare tutti i giocatori e la cronologia?
+        </p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="closeResetModal()" class="py-2 rounded-lg border border-oro text-bosco font-semibold text-sm">
+          Annulla
+        </button>
+        <button id="reset-modal-confirm-btn" type="button" onclick="handleResetConfirm()" class="py-2 rounded-lg bg-borgogna text-pergamena font-bold text-sm hover:bg-borgognaLight">
+          Continua
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // [FIREBASE REALTIME DATABASE SYNC HOOK]
+    // Per attivare la sincronizzazione live multi-dispositivo su GitHub Pages:
+    // 1. Crea un progetto Firebase e abilita Realtime Database.
+    // 2. Importa l'SDK Firebase compat o modular nel <head>.
+    // 3. Inizializza firebase.initializeApp(firebaseConfig) e ottieni:
+    //    const dbRef = firebase.database().ref('sotoparra_poker_state');
+    // 4. Sostituisci il salvataggio in saveState() con: dbRef.set(state);
+    // 5. Aggiungi in initApp() il listener realtime:
+    //    dbRef.on('value', (snapshot) => {
+    //      const remote = snapshot.val();
+    //      if (remote) { state = remote; renderAll(); }
+    //    });
+    // =========================================================================
+
+    const STORAGE_KEY = 'sotoparra_poker_cash_v1';
+    const ADMIN_PIN = '1739';
+
+    let isBankUnlocked = false;
+    let currentAction = { type: null, playerId: null };
+    let resetStep = 0;
+
+    // Stato iniziale vuoto (pronto per la serata)
+    const defaultState = {
+      players: [],
+      logs: []
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.players) && Array.isArray(parsed.logs)) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('Errore lettura localStorage:', e);
+      }
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Errore salvataggio localStorage:', e);
+      }
+    }
+
+    // Utility
+    function formatEuro(val) {
+      return Number(val).toFixed(2).replace('.', ',') + '€';
+    }
+
+    function getCurrentTime() {
+      return new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-borgogna' : type === 'success' ? 'bg-bosco' : 'bg-bosco/95';
+      el.className = `${bg} text-pergamena text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg border border-oro/60 text-center transition-opacity duration-300`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    function addLog(name, type, amount = null, note = '') {
+      state.logs.unshift({
+        id: 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        time: getCurrentTime(),
+        name,
+        type,
+        amount,
+        note
+      });
+    }
+
+    // ========================================================
+    // NAVIGAZIONE TAB
+    // ========================================================
+    function switchTab(tab) {
+      ['tavolo', 'cronologia', 'regole'].forEach(t => {
+        document.getElementById(`section-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        btn.classList.toggle('tab-active', t === tab);
+        btn.classList.toggle('tab-inactive', t !== tab);
+      });
+    }
+
+    // ========================================================
+    // MODALITÀ BANCO (PIN 1739)
+    // ========================================================
+    function openPinModal() {
+      if (isBankUnlocked) return;
+      document.getElementById('pin-input').value = '';
+      document.getElementById('pin-error').classList.add('hidden');
+      document.getElementById('pin-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('pin-input').focus(), 100);
+    }
+
+    function closePinModal() {
+      document.getElementById('pin-modal').classList.add('hidden');
+    }
+
+    function verifyPin(event) {
+      event.preventDefault();
+      const entered = document.getElementById('pin-input').value.trim();
+      if (entered === ADMIN_PIN) {
+        isBankUnlocked = true;
+        closePinModal();
+        showToast('Banco Sbloccato!', 'success');
+        renderAll();
+      } else {
+        document.getElementById('pin-error').classList.remove('hidden');
+        document.getElementById('pin-input').value = '';
+      }
+    }
+
+    function lockBank() {
+      isBankUnlocked = false;
+      showToast('Area Banco bloccata.', 'info');
+      renderAll();
+    }
+
+    // ========================================================
+    // GESTIONE GIOCATORI
+    // ========================================================
+    function setBuyinInput(val) {
+      document.getElementById('new-player-buyin').value = val;
+    }
+
+    function addPlayer(event) {
+      event.preventDefault();
+      if (!isBankUnlocked) return;
+
+      const nameEl = document.getElementById('new-player-name');
+      const buyinEl = document.getElementById('new-player-buyin');
+      const name = nameEl.value.trim();
+      const amount = parseFloat(buyinEl.value);
+
+      if (!name) return;
+      if (isNaN(amount) || amount < 5 || amount > 10) {
+        showToast('Il Buy-In iniziale deve essere tra 5€ e 10€.', 'error');
+        return;
+      }
+
+      const player = {
+        id: 'p_' + Date.now(),
+        name,
+        status: 'active', // 'active' | 'paused' | 'exited'
+        totalInvested: +amount.toFixed(2),
+        currentStack: +amount.toFixed(2),
+        cashOut: null
+      };
+
+      state.players.push(player);
+      addLog(name, 'Buy-in', amount, 'Ingresso al tavolo');
+      nameEl.value = '';
+      saveState();
+      renderAll();
+      showToast(`${name} seduto al tavolo con ${formatEuro(amount)}.`, 'success');
+    }
+
+    function returnFromPause(playerId) {
+      if (!isBankUnlocked) return;
+      const p = state.players.find(x => x.id === playerId);
+      if (!p || p.status !== 'paused') return;
+
+      p.status = 'active';
+      addLog(p.name, 'Rientro', p.currentStack, `Rientra con stack salvato`);
+      saveState();
+      renderAll();
+      showToast(`${p.name} è rientrato al tavolo con ${formatEuro(p.currentStack)}.`, 'success');
+    }
+
+    // Modale multifunzione: rebuy | pause | cashout | reentry
+    function openActionModal(type, playerId) {
+      if (!isBankUnlocked) return;
+      const p = state.players.find(x => x.id === playerId);
+      if (!p) return;
+
+      currentAction = { type, playerId };
+      const badge = document.getElementById('action-modal-badge');
+      const title = document.getElementById('action-modal-title');
+      const label = document.getElementById('action-modal-label');
+      const input = document.getElementById('action-modal-amount');
+      const hint = document.getElementById('action-modal-hint');
+      const quickBtns = document.getElementById('action-modal-quick-btns');
+      const submitBtn = document.getElementById('action-modal-submit');
+
+      title.textContent = p.name;
+      quickBtns.innerHTML = '';
+      hint.textContent = '';
+
+      if (type === 'rebuy') {
+        badge.textContent = '+ Rebuy';
+        badge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-bosco text-pergamena';
+        label.textContent = 'Importo Rebuy (€)';
+        input.value = '5';
+        hint.textContent = `Totale investito finora: ${formatEuro(p.totalInvested)}.`;
+        submitBtn.className = 'py-2 rounded-lg bg-bosco text-pergamena font-bold text-sm hover:bg-boscoLight';
+        quickBtns.innerHTML = [5, 10].map(v =>
+          `<button type="button" onclick="document.getElementById('action-modal-amount').value=${v}" class="text-xs bg-pergamena border border-oro px-3 py-1 rounded-md font-bold text-bosco hover:bg-oro/25">+${v}€</button>`
+        ).join('');
+      } else if (type === 'pause') {
+        badge.textContent = 'Metti in Pausa';
+        badge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-600 text-white';
+        label.textContent = 'Stack attuale in fiches sul tavolo (€)';
+        input.value = p.currentStack !== null ? p.currentStack : p.totalInvested;
+        hint.textContent = 'Questo stack sarà salvato per quando il giocatore rientra al tavolo.';
+        submitBtn.className = 'py-2 rounded-lg bg-amber-600 text-white font-bold text-sm hover:bg-amber-700';
+      } else if (type === 'cashout') {
+        badge.textContent = 'Cash-Out / Esci';
+        badge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-borgogna text-pergamena';
+        label.textContent = 'Stack finale ritirato (€)';
+        input.value = p.currentStack !== null ? p.currentStack : p.totalInvested;
+        hint.textContent = `Investito: ${formatEuro(p.totalInvested)}. Il bilancio netto sarà calcolato automaticamente.`;
+        submitBtn.className = 'py-2 rounded-lg bg-borgogna text-pergamena font-bold text-sm hover:bg-borgognaLight';
+        quickBtns.innerHTML = `<button type="button" onclick="document.getElementById('action-modal-amount').value=0" class="text-xs bg-pergamena border border-oro px-3 py-1 rounded-md font-bold text-borgogna hover:bg-oro/25">0€ (Bust)</button>`;
+      } else if (type === 'reentry') {
+        badge.textContent = 'Riapri / Nuovo Buy-In';
+        badge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-bosco text-pergamena';
+        label.textContent = 'Nuovo Buy-In (€)';
+        input.value = '10';
+        hint.textContent = 'Il giocatore rientra "Al Tavolo" e l\'importo si aggiunge al suo totale investito.';
+        submitBtn.className = 'py-2 rounded-lg bg-bosco text-pergamena font-bold text-sm hover:bg-boscoLight';
+        quickBtns.innerHTML = [5, 7, 10].map(v =>
+          `<button type="button" onclick="document.getElementById('action-modal-amount').value=${v}" class="text-xs bg-pergamena border border-oro px-3 py-1 rounded-md font-bold text-bosco hover:bg-oro/25">${v}€</button>`
+        ).join('');
+      }
+
+      document.getElementById('action-modal').classList.remove('hidden');
+      setTimeout(() => input.focus(), 100);
+    }
+
+    function closeActionModal() {
+      document.getElementById('action-modal').classList.add('hidden');
+      currentAction = { type: null, playerId: null };
+    }
+
+    function submitActionModal(event) {
+      event.preventDefault();
+      if (!isBankUnlocked) return;
+
+      const amount = parseFloat(document.getElementById('action-modal-amount').value);
+      const p = state.players.find(x => x.id === currentAction.playerId);
+      if (!p || isNaN(amount) || amount < 0) return;
+
+      const type = currentAction.type;
+      if (type === 'rebuy') {
+        p.totalInvested = +(p.totalInvested + amount).toFixed(2);
+        p.currentStack = +((p.currentStack || 0) + amount).toFixed(2);
+        addLog(p.name, 'Rebuy', amount, 'Aggiunta fiches');
+        showToast(`Rebuy di ${formatEuro(amount)} per ${p.name}.`, 'success');
+      } else if (type === 'pause') {
+        p.status = 'paused';
+        p.currentStack = +amount.toFixed(2);
+        addLog(p.name, 'Pausa', amount, 'Stack salvato');
+        showToast(`${p.name} in pausa con stack di ${formatEuro(amount)}.`, 'info');
+      } else if (type === 'cashout') {
+        p.status = 'exited';
+        p.cashOut = +amount.toFixed(2);
+        p.currentStack = +amount.toFixed(2);
+        const net = +(p.cashOut - p.totalInvested).toFixed(2);
+        addLog(p.name, 'Cash-Out', amount, `Bilancio: ${net >= 0 ? '+' : ''}${formatEuro(net)}`);
+        showToast(`Cash-Out di ${formatEuro(amount)} per ${p.name}.`, 'success');
+      } else if (type === 'reentry') {
+        p.status = 'active';
+        p.totalInvested = +(p.totalInvested + amount).toFixed(2);
+        p.currentStack = +amount.toFixed(2);
+        p.cashOut = null;
+        addLog(p.name, 'Buy-in', amount, 'Rientro dopo uscita');
+        showToast(`${p.name} riaperto al tavolo con ${formatEuro(amount)}.`, 'success');
+      }
+
+      closeActionModal();
+      saveState();
+      renderAll();
+    }
+
+    // ========================================================
+    // RESET SERATA (DOPPIA CONFERMA)
+    // ========================================================
+    function openResetModalStep1() {
+      if (!isBankUnlocked) return;
+      resetStep = 1;
+      document.getElementById('reset-modal-title').textContent = 'Reset Serata';
+      document.getElementById('reset-modal-text').textContent = 'Vuoi azzerare tutti i giocatori e la cronologia del tavolo?';
+      document.getElementById('reset-modal-confirm-btn').textContent = 'Continua';
+      document.getElementById('reset-modal').classList.remove('hidden');
+    }
+
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.add('hidden');
+      resetStep = 0;
+    }
+
+    function handleResetConfirm() {
+      if (resetStep === 1) {
+        resetStep = 2;
+        document.getElementById('reset-modal-title').textContent = 'Sei proprio sicuro?';
+        document.getElementById('reset-modal-text').textContent = 'Questa operazione è irreversibile e cancellerà tutta la contabilità della serata.';
+        document.getElementById('reset-modal-confirm-btn').textContent = 'Sì, azzera tutto';
+      } else if (resetStep === 2) {
+        state = { players: [], logs: [] };
+        saveState();
+        closeResetModal();
+        renderAll();
+        showToast('Serata resettata.', 'info');
+      }
+    }
+
+    // ========================================================
+    // RENDERING UI
+    // ========================================================
+    function renderAll() {
+      // Barra Stato Banco
+      const statusLabel = document.getElementById('bank-status-label');
+      const unlockBtn = document.getElementById('bank-toggle-btn');
+      const lockBtn = document.getElementById('bank-lock-btn');
+      const addPanel = document.getElementById('bank-add-panel');
+      const resetPanel = document.getElementById('bank-reset-panel');
+
+      if (isBankUnlocked) {
+        statusLabel.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-600 animate-pulse"></span><span class="text-emerald-800 font-bold">Banco Sbloccato</span>`;
+        unlockBtn.classList.add('hidden');
+        lockBtn.classList.remove('hidden');
+        addPanel.classList.remove('hidden');
+        resetPanel.classList.remove('hidden');
+      } else {
+        statusLabel.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-oro"></span><span>Vista Pubblica (Sola lettura)</span>`;
+        unlockBtn.classList.remove('hidden');
+        lockBtn.classList.add('hidden');
+        addPanel.classList.add('hidden');
+        resetPanel.classList.add('hidden');
+      }
+
+      // Calcoli KPI
+      let totalIn = 0;
+      let totalOut = 0;
+      let activeCount = 0;
+      state.players.forEach(p => {
+        totalIn += p.totalInvested;
+        if (p.status === 'exited' && p.cashOut !== null) {
+          totalOut += p.cashOut;
+        }
+        if (p.status === 'active') activeCount++;
+      });
+      const tableBalance = +(totalIn - totalOut).toFixed(2);
+
+      document.getElementById('kpi-total-in').textContent = formatEuro(totalIn);
+      document.getElementById('kpi-total-out').textContent = formatEuro(totalOut);
+      const balanceEl = document.getElementById('kpi-table-balance');
+      balanceEl.textContent = formatEuro(tableBalance);
+      balanceEl.className = `font-serif text-xl sm:text-2xl font-extrabold mt-0.5 ${tableBalance < 0 ? 'text-borgogna' : 'text-emerald-800'}`;
+      document.getElementById('kpi-active-players').textContent = activeCount;
+
+      // Lista Card Giocatori
+      const listEl = document.getElementById('players-list');
+      document.getElementById('players-summary-count').textContent = `${state.players.length} totali`;
+
+      if (state.players.length === 0) {
+        listEl.innerHTML = `
+          <div class="sm:col-span-2 vintage-card rounded-xl p-6 text-center text-sm text-bosco/65 italic">
+            Nessun giocatore ancora al tavolo.<br/>
+            ${isBankUnlocked ? 'Usa il modulo sopra per registrare il primo buy-in.' : 'Il banco può aprire l\'Area Banco (PIN) per aggiungere giocatori.'}
+          </div>`;
+      } else {
+        listEl.innerHTML = state.players.map(p => {
+          let badgeHtml = '';
+          if (p.status === 'active') {
+            badgeHtml = `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-700 text-pergamena">Al Tavolo</span>`;
+          } else if (p.status === 'paused') {
+            badgeHtml = `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500 text-white">In Pausa</span>`;
+          } else {
+            badgeHtml = `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-stone-500 text-white">Uscito / Cash-Out</span>`;
+          }
+
+          const hasCashout = p.status === 'exited' && p.cashOut !== null;
+          const net = hasCashout ? +(p.cashOut - p.totalInvested).toFixed(2) : null;
+          const netHtml = hasCashout
+            ? `<span class="font-bold ${net > 0 ? 'text-emerald-700' : net < 0 ? 'text-borgogna' : 'text-bosco'}">${net > 0 ? '+' : ''}${formatEuro(net)}</span>`
+            : `<span class="text-bosco/40">—</span>`;
+
+          const stackLabel = p.status === 'paused' ? 'Stack Salvato' : 'Stack Stimato';
+          const stackValue = p.status === 'exited' ? '—' : formatEuro(p.currentStack || 0);
+
+          let actionsHtml = '';
+          if (isBankUnlocked) {
+            if (p.status === 'active') {
+              actionsHtml = `
+                <div class="grid grid-cols-3 gap-1.5 pt-2.5 border-t border-oro/30">
+                  <button onclick="openActionModal('rebuy', '${p.id}')" class="bg-bosco hover:bg-boscoLight text-pergamena text-[11px] font-bold py-1.5 rounded-lg">+ Rebuy</button>
+                  <button onclick="openActionModal('pause', '${p.id}')" class="bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold py-1.5 rounded-lg">Pausa</button>
+                  <button onclick="openActionModal('cashout', '${p.id}')" class="bg-borgogna hover:bg-borgognaLight text-pergamena text-[11px] font-bold py-1.5 rounded-lg">Cash-Out</button>
+                </div>`;
+            } else if (p.status === 'paused') {
+              actionsHtml = `
+                <div class="grid grid-cols-2 gap-1.5 pt-2.5 border-t border-oro/30">
+                  <button onclick="returnFromPause('${p.id}')" class="bg-emerald-700 hover:bg-emerald-800 text-pergamena text-[11px] font-bold py-1.5 rounded-lg">↩ Rientra al Tavolo</button>
+                  <button onclick="openActionModal('cashout', '${p.id}')" class="bg-borgogna hover:bg-borgognaLight text-pergamena text-[11px] font-bold py-1.5 rounded-lg">Cash-Out / Esci</button>
+                </div>`;
+            } else {
+              actionsHtml = `
+                <div class="pt-2.5 border-t border-oro/30">
+                  <button onclick="openActionModal('reentry', '${p.id}')" class="w-full bg-bosco hover:bg-boscoLight text-pergamena text-[11px] font-bold py-1.5 rounded-lg">↻ Riapri con Nuovo Buy-In</button>
+                </div>`;
+            }
+          }
+
+          return `
+            <div class="vintage-card rounded-xl p-3.5 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-serif text-lg font-bold text-bosco leading-tight">${escapeHtml(p.name)}</h3>
+                ${badgeHtml}
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 text-xs bg-pergamena/60 rounded-lg p-2.5 border border-oro/35">
+                <div>
+                  <div class="text-bosco/65 font-medium">Totale Investito</div>
+                  <div class="font-bold font-mono text-bosco text-sm">${formatEuro(p.totalInvested)}</div>
+                </div>
+                <div>
+                  <div class="text-bosco/65 font-medium">${stackLabel}</div>
+                  <div class="font-bold font-mono ${p.status === 'paused' ? 'text-amber-700' : 'text-bosco'} text-sm">${stackValue}</div>
+                </div>
+                <div>
+                  <div class="text-bosco/65 font-medium">Cash-Out</div>
+                  <div class="font-bold font-mono text-bosco text-sm">${hasCashout ? formatEuro(p.cashOut) : '—'}</div>
+                </div>
+                <div>
+                  <div class="text-bosco/65 font-medium">Bilancio Netto</div>
+                  <div class="font-mono text-sm">${netHtml}</div>
+                </div>
+              </div>
+
+              ${actionsHtml}
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Cronologia
+      const logList = document.getElementById('activity-log-list');
+      document.getElementById('log-count').textContent = `${state.logs.length} movimenti`;
+      if (state.logs.length === 0) {
+        logList.innerHTML = `<li class="text-bosco/60 italic text-center py-4">Nessun movimento registrato finora.</li>`;
+      } else {
+        logList.innerHTML = state.logs.map(l => {
+          let badgeColor = 'bg-bosco text-pergamena';
+          if (l.type === 'Cash-Out') badgeColor = 'bg-borgogna text-pergamena';
+          else if (l.type === 'Pausa') badgeColor = 'bg-amber-600 text-white';
+          else if (l.type === 'Rientro') badgeColor = 'bg-emerald-700 text-pergamena';
+
+          return `
+            <li class="flex items-center justify-between gap-2 border-b border-oro/25 pb-2 last:border-0">
+              <div class="flex items-start gap-2">
+                <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0 ${badgeColor}">${escapeHtml(l.type)}</span>
+                <div>
+                  <span class="font-bold text-bosco">${escapeHtml(l.name)}</span>
+                  ${l.note ? `<div class="text-[11px] text-bosco/65">${escapeHtml(l.note)}</div>` : ''}
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                ${l.amount !== null ? `<div class="font-mono font-bold text-bosco">${formatEuro(l.amount)}</div>` : ''}
+                <div class="text-[10px] text-bosco/50 font-mono">${escapeHtml(l.time)}</div>
+              </div>
+            </li>
+          `;
+        }).join('');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
